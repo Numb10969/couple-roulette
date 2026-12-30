@@ -223,7 +223,22 @@ def create_roulette(selected_rate=None, spin_id=0):
             }}
 
             .wheel {{
-                animation: spin 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
+            animation = f"""
+        <style>
+        @keyframes spin{spin_id} {{
+            from {{
+                transform: rotate(0deg);
+            }}
+
+            to {{
+                transform: rotate({final_angle}deg);
+            }}
+        }}
+        .wheel {{
+            animation: spin{spin_id} 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
+        }}
+        </style>
+        """
             }}
         </style>
         """
