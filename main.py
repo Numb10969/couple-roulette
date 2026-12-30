@@ -223,8 +223,7 @@ def create_roulette(selected_rate=None, spin_id=0):
             }}
 
             .wheel {{
-                animation: spin{spin_id} 4s
-                    cubic-bezier(0.12, 0.75, 0.15, 1)
+                animation: spin 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
                     forwards;
             }}
         </style>
