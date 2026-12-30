@@ -82,7 +82,7 @@ col1, col2 = st.columns(2)
 
 with col1:
     amount_a = st.number_input(
-        "Aさんの食事代（円）",
+        "澪の食事代（円）",
         min_value=0,
         max_value=10000000,
         value=1000,
@@ -91,7 +91,7 @@ with col1:
 
 with col2:
     amount_b = st.number_input(
-        "Bさんの食事代（円）",
+        "ゆうたの食事代（円）",
         min_value=0,
         max_value=10000000,
         value=3000,
@@ -139,7 +139,7 @@ st.subheader("👤 今回多く支払う人")
 
 payer = st.radio(
     "追加負担する人を選択してください",
-    ["Aさん", "Bさん"],
+    ["澪", "ゆうた"],
     horizontal=True
 )
 
