@@ -199,32 +199,19 @@ def create_roulette(selected_rate=None, spin_id=0):
         </div>
         """
 
-    # 抽選結果に応じた回転角度
-    if selected_rate is not None:
 
-        index = rates.index(selected_rate)
+# 抽選結果に応じた回転角度
+if selected_rate is not None:
+    index = rates.index(selected_rate)
 
-        target_angle = (
-            360 - (index * 90 + 45)
-        ) % 360
+    target_angle = (
+        360 - (index * 90 + 45)
+    ) % 360
 
-        final_angle = 360 * 8 + target_angle
+    final_angle = 360 * 8 + target_angle
 
-        animation = f"""
-        <style>
-            @keyframes spin{spin_id} {{
-                from {{
-                    transform: rotate(0deg);
-                }}
-
-                to {{
-                    transform: rotate({final_angle}deg);
-                }}
-            }}
-
-            .wheel {{
-            animation = f"""
-        <style>
+    animation = f"""
+    <style>
         @keyframes spin{spin_id} {{
             from {{
                 transform: rotate(0deg);
@@ -234,112 +221,102 @@ def create_roulette(selected_rate=None, spin_id=0):
                 transform: rotate({final_angle}deg);
             }}
         }}
+
         .wheel {{
             animation: spin{spin_id} 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
         }}
-        </style>
-        """
-            }}
-        </style>
-        """
-
-    else:
-        animation = ""
-
-    html = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-
-    <style>
-
-        body {{
-            margin: 0;
-            background: transparent;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 330px;
-            overflow: hidden;
-        }}
-
-        .container {{
-            position: relative;
-            width: 290px;
-            height: 290px;
-        }}
-
-        .wheel {{
-            width: 290px;
-            height: 290px;
-            border-radius: 50%;
-            background: conic-gradient({segments});
-            border: 7px solid #444;
-            box-sizing: border-box;
-            position: relative;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }}
-
-        .label {{
-            position: absolute;
-            transform: translate(-50%, -50%);
-            font-size: 23px;
-            font-weight: bold;
-            color: white;
-            text-shadow: 1px 2px 3px rgba(0,0,0,0.5);
-            z-index: 2;
-        }}
-
-        .pointer {{
-            position: absolute;
-            top: -9px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 5;
-            width: 0;
-            height: 0;
-            border-left: 17px solid transparent;
-            border-right: 17px solid transparent;
-            border-top: 30px solid #333;
-        }}
-
-        .center {{
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 35px;
-            height: 35px;
-            background: white;
-            border: 4px solid #444;
-            border-radius: 50%;
-            z-index: 3;
-        }}
-
     </style>
-
-    {animation}
-
-    </head>
-
-    <body>
-
-        <div class="container">
-
-            <div class="pointer"></div>
-
-            <div class="wheel">
-                {labels}
-                <div class="center"></div>
-            </div>
-
-        </div>
-
-    </body>
-    </html>
     """
+else:
+    animation = ""
 
-    components.html(html, height=330)
+html = f"""
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {{
+        margin: 0;
+        background: transparent;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 330px;
+        overflow: hidden;
+    }}
+
+    .container {{
+        position: relative;
+        width: 290px;
+        height: 290px;
+    }}
+
+    .wheel {{
+        width: 290px;
+        height: 290px;
+        border-radius: 50%;
+        background: conic-gradient({segments});
+        border: 7px solid #444;
+        box-sizing: border-box;
+        position: relative;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }}
+
+    .label {{
+        position: absolute;
+        transform: translate(-50%, -50%);
+        font-size: 23px;
+        font-weight: bold;
+        color: white;
+        text-shadow: 1px 2px 3px rgba(0,0,0,0.5);
+        z-index: 2;
+    }}
+
+    .pointer {{
+        position: absolute;
+        top: -9px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 5;
+        width: 0;
+        height: 0;
+        border-left: 17px solid transparent;
+        border-right: 17px solid transparent;
+        border-top: 30px solid #333;
+    }}
+
+    .center {{
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 35px;
+        height: 35px;
+        background: white;
+        border: 4px solid #444;
+        border-radius: 50%;
+        z-index: 3;
+    }}
+</style>
+
+{animation}
+
+</head>
+<body>
+    <div class="container">
+        <div class="pointer"></div>
+
+        <div class="wheel">
+            {labels}
+            <div class="center"></div>
+        </div>
+    </div>
+</body>
+</html>
+"""
+
+components.html(html, height=330)
+
 
 
 # =====================================
