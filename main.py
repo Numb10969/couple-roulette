@@ -1,31 +1,39 @@
 
-import random
-from decimal import Decimal, ROUND_HALF_UP
-
 import streamlit as st
 import streamlit.components.v1 as components
+import random
+
+from decimal import Decimal, ROUND_HALF_UP
 
 
-# =====================================
-# ページ設定
-# =====================================
+# ==========================================
+# 基本設定
+# ==========================================
+
 st.set_page_config(
     page_title="ふたりの折半ルーレット",
     page_icon="🎰",
     layout="centered"
 )
 
+# 追加負担の軽減率（50％）
+REDUCTION_RATE = Decimal("0.50")
 
-# =====================================
-# デザイン
-# =====================================
+# ルーレットの抽選候補
+RATES = [0, 10, 20, 30]
+
+
+# ==========================================
+# CSSデザイン
+# ==========================================
+
 st.markdown("""
 <style>
     .main-title {
         text-align: center;
         font-size: 30px;
         font-weight: bold;
-        margin-bottom: 5px;
+        margin-bottom: 10px;
     }
 
     .sub-title {
@@ -33,139 +41,17 @@ st.markdown("""
         color: gray;
         margin-bottom: 25px;
     }
-
-    .result-box {
-        background-color: rgba(120, 120, 120, 0.10);
-        padding: 20px;
-        border-radius: 15px;
-        margin-top: 15px;
-    }
-
-    .amount {
-        font-size: 28px;
-        font-weight: bold;
-        text-align: center;
-    }
 </style>
 """, unsafe_allow_html=True)
 
 
-# =====================================
-# セッション状態
-# =====================================
-if "result" not in st.session_state:
-    st.session_state.result = None
+# ==========================================
+# ルーレット作成関数
+# ==========================================
 
-
-# =====================================
-# タイトル
-# =====================================
-st.markdown(
-    '<div class="main-title">🎰 ふたりの折半ルーレット</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="sub-title">今日のお会計、運に任せてみよう！</div>',
-    unsafe_allow_html=True
-)
-
-st.divider()
-
-
-# =====================================
-# 食事代入力
-# =====================================
-st.subheader("💰 食事代の入力")
-
-col1, col2 = st.columns(2)
-
-with col1:
-    amount_a = st.number_input(
-        "澪の食事代（円）",
-        min_value=0,
-        max_value=10000000,
-        value=1000,
-        step=100
-    )
-
-with col2:
-    amount_b = st.number_input(
-        "ゆうたの食事代（円）",
-        min_value=0,
-        max_value=10000000,
-        value=3000,
-        step=100
-    )
-
-
-# =====================================
-# 差額計算
-# =====================================
-difference = abs(amount_a - amount_b)
-
-st.markdown(
-    f"""
-    <div class="result-box">
-        <p style="text-align:center;">
-            2人の食事代の差額
-        </p>
-        <div class="amount">
-            ¥{difference:,}
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-
-# =====================================
-# 追加負担する人
-# =====================================
-st.subheader("👤 今回多く支払う人")
-
-payer = st.radio(
-    "追加負担する人を選択してください",
-    ["澪", "ゆうた"],
-    horizontal=True
-)
-
-st.caption(
-    "選択した人が相手の食事代の一部を追加で負担します。"
-)
-
-
-# =====================================
-# 入力変更時に古い結果をリセット
-# =====================================
-result = st.session_state.result
-
-if result is not None:
-
-    if (
-        result["amount_a"] != amount_a
-        or result["amount_b"] != amount_b
-        or result["payer"] != payer
-    ):
-        st.session_state.result = None
-
-
-st.divider()
-
-
-# =====================================
-# ルーレット設定
-# =====================================
-rates = [0, 10, 20, 30]
-
-# 追加負担の軽減率（50%）
-REDUCTION_RATE = Decimal("0.50")
-
-
-# =====================================
-# ルーレット作成
-# =====================================
 def create_roulette(selected_rate=None, spin_id=0):
+
+    rates = RATES
 
     colors = [
         "#F4B942",
@@ -174,185 +60,260 @@ def create_roulette(selected_rate=None, spin_id=0):
         "#66BB8A"
     ]
 
-    segments = ", ".join(
-        f"{colors[i]} {i * 90}deg {(i + 1) * 90}deg"
+    segments = ", ".join([
+        f"{colors[i]} {i * 25}% {(i + 1) * 25}%"
         for i in range(4)
-    )
+    ])
 
-    labels = ""
+    labels = """
+        <div class="label" style="top: 25%; left: 75%;">0%</div>
+        <div class="label" style="top: 75%; left: 75%;">10%</div>
+        <div class="label" style="top: 75%; left: 25%;">20%</div>
+        <div class="label" style="top: 25%; left: 25%;">30%</div>
+    """
 
-    positions = [
-        ("75%", "25%"),
-        ("75%", "75%"),
-        ("25%", "75%"),
-        ("25%", "25%")
-    ]
+    # 抽選結果に応じた回転角度
+    if selected_rate is not None:
 
-    for i, rate in enumerate(rates):
+        index = rates.index(selected_rate)
 
-        x, y = positions[i]
+        target_angle = (
+            360 - (index * 90 + 45)
+        ) % 360
 
-        labels += f"""
-        <div class="label"
-             style="left:{x}; top:{y};">
-            {rate}%
-        </div>
+        # 8回転してから指定位置で停止
+        final_angle = 360 * 8 + target_angle
+
+        animation = f"""
+        <style>
+            @keyframes spin{spin_id} {{
+                from {{
+                    transform: rotate(0deg);
+                }}
+
+                to {{
+                    transform: rotate({final_angle}deg);
+                }}
+            }}
+
+            .wheel {{
+                animation: spin{spin_id} 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
+            }}
+        </style>
         """
 
+    else:
+        animation = ""
 
-# 抽選結果に応じた回転角度
-if selected_rate is not None:
-    index = rates.index(selected_rate)
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
 
-    target_angle = (
-        360 - (index * 90 + 45)
-    ) % 360
-
-    final_angle = 360 * 8 + target_angle
-
-    animation = f"""
     <style>
-        @keyframes spin{spin_id} {{
-            from {{
-                transform: rotate(0deg);
-            }}
 
-            to {{
-                transform: rotate({final_angle}deg);
-            }}
+        body {{
+            margin: 0;
+            background: transparent;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 330px;
+            overflow: hidden;
+        }}
+
+        .container {{
+            position: relative;
+            width: 290px;
+            height: 290px;
         }}
 
         .wheel {{
-            animation: spin{spin_id} 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
+            width: 290px;
+            height: 290px;
+            border-radius: 50%;
+            background: conic-gradient({segments});
+            border: 7px solid #444;
+            box-sizing: border-box;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
         }}
+
+        .label {{
+            position: absolute;
+            transform: translate(-50%, -50%);
+            font-size: 23px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 2px 3px rgba(0,0,0,0.5);
+            z-index: 2;
+        }}
+
+        .pointer {{
+            position: absolute;
+            top: -9px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+            width: 0;
+            height: 0;
+            border-left: 17px solid transparent;
+            border-right: 17px solid transparent;
+            border-top: 30px solid #333;
+        }}
+
+        .center {{
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 35px;
+            height: 35px;
+            background: white;
+            border: 4px solid #444;
+            border-radius: 50%;
+            z-index: 3;
+        }}
+
     </style>
-    """
-else:
-    animation = ""
 
-html = f"""
-<!DOCTYPE html>
-<html>
-<head>
-<style>
-    body {{
-        margin: 0;
-        background: transparent;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 330px;
-        overflow: hidden;
-    }}
+    {animation}
 
-    .container {{
-        position: relative;
-        width: 290px;
-        height: 290px;
-    }}
+    </head>
 
-    .wheel {{
-        width: 290px;
-        height: 290px;
-        border-radius: 50%;
-        background: conic-gradient({segments});
-        border: 7px solid #444;
-        box-sizing: border-box;
-        position: relative;
-        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-    }}
+    <body>
 
-    .label {{
-        position: absolute;
-        transform: translate(-50%, -50%);
-        font-size: 23px;
-        font-weight: bold;
-        color: white;
-        text-shadow: 1px 2px 3px rgba(0,0,0,0.5);
-        z-index: 2;
-    }}
+        <div class="container">
 
-    .pointer {{
-        position: absolute;
-        top: -9px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 5;
-        width: 0;
-        height: 0;
-        border-left: 17px solid transparent;
-        border-right: 17px solid transparent;
-        border-top: 30px solid #333;
-    }}
+            <div class="pointer"></div>
 
-    .center {{
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        width: 35px;
-        height: 35px;
-        background: white;
-        border: 4px solid #444;
-        border-radius: 50%;
-        z-index: 3;
-    }}
-</style>
+            <div class="wheel">
+                {labels}
+                <div class="center"></div>
+            </div>
 
-{animation}
-
-</head>
-<body>
-    <div class="container">
-        <div class="pointer"></div>
-
-        <div class="wheel">
-            {labels}
-            <div class="center"></div>
         </div>
-    </div>
-</body>
-</html>
-"""
 
-components.html(html, height=330)
+    </body>
+    </html>
+    """
+
+    components.html(html, height=330)
 
 
+# ==========================================
+# タイトル
+# ==========================================
 
-# =====================================
-# ルーレット表示
-# =====================================
-st.subheader("🎡 ルーレット")
+st.markdown(
+    '<div class="main-title">🎰 ふたりの折半ルーレット</div>',
+    unsafe_allow_html=True
+)
 
-if st.session_state.result is None:
+st.markdown(
+    '<div class="sub-title">今日の食事代、どちらが多く払う？</div>',
+    unsafe_allow_html=True
+)
 
-    create_roulette()
 
-else:
+# ==========================================
+# セッション状態の初期化
+# ==========================================
 
-    create_roulette(
-        st.session_state.result["rate"],
-        st.session_state.result["spin_id"]
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+if "spin_id" not in st.session_state:
+    st.session_state.spin_id = 0
+
+
+# ==========================================
+# 食事代の入力
+# ==========================================
+
+st.subheader("💰 食事代を入力")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    amount_a = st.number_input(
+        "Aさんの食事代（円）",
+        min_value=0,
+        max_value=10000000,
+        value=1000,
+        step=100
+    )
+
+with col2:
+    amount_b = st.number_input(
+        "Bさんの食事代（円）",
+        min_value=0,
+        max_value=10000000,
+        value=3000,
+        step=100
     )
 
 
-# =====================================
+# ==========================================
+# 差額の計算
+# ==========================================
+
+difference = abs(amount_a - amount_b)
+
+st.divider()
+
+st.metric(
+    "食事代の差額",
+    f"¥{difference:,}"
+)
+
+
+# ==========================================
+# 多く支払う人の選択
+# ==========================================
+
+st.subheader("👤 追加負担する人")
+
+payer = st.radio(
+    "どちらが多く支払いますか？",
+    ["Aさん", "Bさん"],
+    horizontal=True
+)
+
+
+# ==========================================
+# ルーレット
+# ==========================================
+
+st.divider()
+
+st.subheader("🎰 ルーレット")
+
+# 抽選前は静止したルーレットを表示
+if st.session_state.result is None:
+    create_roulette()
+
+# 抽選後は結果に応じて回転するルーレットを表示
+else:
+    create_roulette(
+        selected_rate=st.session_state.result["rate"],
+        spin_id=st.session_state.result["spin_id"]
+    )
+
+
+# ==========================================
 # 抽選ボタン
-# =====================================
+# ==========================================
+
 if st.button(
-    "🎰 ルーレットを回す！",
-    use_container_width=True,
-    type="primary"
+    "🎲 ルーレットを回す！",
+    use_container_width=True
 ):
 
-    # 4種類から均等確率で抽選
-    selected_rate = random.choice(rates)
+    # 抽選
+    selected_rate = random.choice(RATES)
 
-    # =================================
     # 追加負担額の計算
-    # =================================
-
-    # 差額 × 抽選割合 × 軽減率50%
     raw_extra = (
         Decimal(difference)
         * Decimal(selected_rate)
@@ -360,7 +321,6 @@ if st.button(
         * REDUCTION_RATE
     )
 
-    # 1円未満は四捨五入
     extra = int(
         raw_extra.quantize(
             Decimal("1"),
@@ -368,13 +328,9 @@ if st.button(
         )
     )
 
-    # =================================
-    # 最終支払い金額の計算
-    # =================================
+    # 支払い金額の計算
+    if payer == "Aさん":
 
-    if payer == "澪":
-
-        # Aさんが追加負担する
         extra = min(extra, amount_b)
 
         final_a = amount_a + extra
@@ -382,22 +338,15 @@ if st.button(
 
     else:
 
-        # Bさんが追加負担する
         extra = min(extra, amount_a)
 
         final_a = amount_a - extra
         final_b = amount_b + extra
 
-    # =================================
-    # 抽選結果を保存
-    # =================================
+    # アニメーション識別番号
+    st.session_state.spin_id += 1
 
-    previous_id = (
-        st.session_state.result["spin_id"]
-        if st.session_state.result is not None
-        else 0
-    )
-
+    # 結果を保存
     st.session_state.result = {
         "rate": selected_rate,
         "extra": extra,
@@ -407,25 +356,23 @@ if st.button(
         "difference": difference,
         "final_a": final_a,
         "final_b": final_b,
-        "spin_id": previous_id + 1
+        "spin_id": st.session_state.spin_id
     }
 
     st.rerun()
 
 
-# =====================================
-# 抽選結果表示
-# =====================================
+# ==========================================
+# 抽選結果の表示
+# ==========================================
+
 if st.session_state.result is not None:
 
     result = st.session_state.result
 
     st.divider()
 
-    st.subheader("🎉 抽選結果")
-
-    # HTMLを使わずStreamlit標準機能で表示
-    st.markdown("### 今回の抽選結果")
+    st.subheader("🎉 今回の抽選結果")
 
     st.title(f'{result["rate"]}%')
 
@@ -438,26 +385,21 @@ if st.session_state.result is not None:
         f'+¥{result["extra"]:,}'
     )
 
-    # =================================
-    # 最終支払い金額
-    # =================================
-
+    # 最終的な支払い金額
     st.subheader("💳 最終的な支払い金額")
 
     col1, col2 = st.columns(2)
 
     with col1:
-
         st.metric(
-            "澪",
+            "Aさん",
             f'¥{result["final_a"]:,}',
             delta=f'{result["final_a"] - result["amount_a"]:+,}円'
         )
 
     with col2:
-
         st.metric(
-            "ゆうた",
+            "Bさん",
             f'¥{result["final_b"]:,}',
             delta=f'{result["final_b"] - result["amount_b"]:+,}円'
         )
@@ -467,18 +409,14 @@ if st.session_state.result is not None:
     )
 
     st.caption(
-        "※支払い金額が0円未満にならないように調整しています。"
+        "※追加負担額は1円単位で四捨五入しています。"
+        "また、支払い金額がマイナスにならないよう調整しています。"
     )
 
-    # =================================
-    # リセット
-    # =================================
-
+    # リセットボタン
     if st.button(
-        "結果をリセット",
+        "🔄 結果をリセット",
         use_container_width=True
     ):
-
         st.session_state.result = None
         st.rerun()
-
