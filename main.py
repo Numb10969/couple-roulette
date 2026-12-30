@@ -2,6 +2,7 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import random
+import time
 
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -19,8 +20,11 @@ st.set_page_config(
 # 追加負担の軽減率（50％）
 REDUCTION_RATE = Decimal("0.50")
 
-# ルーレットの抽選候補
+# 抽選候補
 RATES = [0, 10, 20, 30]
+
+# ルーレットの回転時間
+SPIN_DURATION = 8
 
 
 # ==========================================
@@ -46,10 +50,21 @@ st.markdown("""
 
 
 # ==========================================
+# セッション状態の初期化
+# ==========================================
+
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+if "spin_id" not in st.session_state:
+    st.session_state.spin_id = 0
+
+
+# ==========================================
 # ルーレット作成関数
 # ==========================================
 
-def create_roulette(selected_rate=None, spin_id=0):
+def create_roulette(selected_rate=None, spin_id=0, animate=True):
 
     rates = RATES
 
@@ -72,6 +87,8 @@ def create_roulette(selected_rate=None, spin_id=0):
         <div class="label" style="top: 25%; left: 25%;">30%</div>
     """
 
+    animation = ""
+
     # 抽選結果に応じた回転角度
     if selected_rate is not None:
 
@@ -81,29 +98,34 @@ def create_roulette(selected_rate=None, spin_id=0):
             360 - (index * 90 + 45)
         ) % 360
 
-        # 8回転してから指定位置で停止
         final_angle = 360 * 8 + target_angle
 
-        animation = f"""
-        <style>
-            @keyframes spin{spin_id} {{
-                from {{
-                    transform: rotate(0deg);
+        if animate:
+            animation = f"""
+            <style>
+                @keyframes spin{spin_id} {{
+                    from {{
+                        transform: rotate(0deg);
+                    }}
+
+                    to {{
+                        transform: rotate({final_angle}deg);
+                    }}
                 }}
 
-                to {{
+                .wheel {{
+                    animation: spin{spin_id} {SPIN_DURATION}s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
+                }}
+            </style>
+            """
+        else:
+            animation = f"""
+            <style>
+                .wheel {{
                     transform: rotate({final_angle}deg);
                 }}
-            }}
-
-            .wheel {{
-                animation: spin{spin_id} 8s cubic-bezier(0.15, 0.8, 0.15, 1) forwards;
-            }}
-        </style>
-        """
-
-    else:
-        animation = ""
+            </style>
+            """
 
     html = f"""
     <!DOCTYPE html>
@@ -217,17 +239,6 @@ st.markdown(
 
 
 # ==========================================
-# セッション状態の初期化
-# ==========================================
-
-if "result" not in st.session_state:
-    st.session_state.result = None
-
-if "spin_id" not in st.session_state:
-    st.session_state.spin_id = 0
-
-
-# ==========================================
 # 食事代の入力
 # ==========================================
 
@@ -282,23 +293,42 @@ payer = st.radio(
 
 
 # ==========================================
-# ルーレット
+# ルーレット表示
 # ==========================================
 
 st.divider()
 
 st.subheader("🎰 ルーレット")
 
-# 抽選前は静止したルーレットを表示
-if st.session_state.result is None:
+result = st.session_state.result
+
+if result is None:
     create_roulette()
 
-# 抽選後は結果に応じて回転するルーレットを表示
+elif result["animation_done"]:
+    create_roulette(
+        selected_rate=result["rate"],
+        spin_id=result["spin_id"],
+        animate=False
+    )
+
 else:
     create_roulette(
-        selected_rate=st.session_state.result["rate"],
-        spin_id=st.session_state.result["spin_id"]
+        selected_rate=result["rate"],
+        spin_id=result["spin_id"],
+        animate=True
     )
+
+    # 回転中の表示
+    st.info("🎲 抽選中です……")
+
+    # アニメーションが終わるまで待機
+    time.sleep(SPIN_DURATION + 0.3)
+
+    # 回転終了後に結果表示を許可
+    st.session_state.result["animation_done"] = True
+
+    result = st.session_state.result
 
 
 # ==========================================
@@ -346,7 +376,7 @@ if st.button(
     # アニメーション識別番号
     st.session_state.spin_id += 1
 
-    # 結果を保存
+    # 抽選結果を保存
     st.session_state.result = {
         "rate": selected_rate,
         "extra": extra,
@@ -356,9 +386,11 @@ if st.button(
         "difference": difference,
         "final_a": final_a,
         "final_b": final_b,
-        "spin_id": st.session_state.spin_id
+        "spin_id": st.session_state.spin_id,
+        "animation_done": False
     }
 
+    # ルーレットを回すために再実行
     st.rerun()
 
 
@@ -366,9 +398,9 @@ if st.button(
 # 抽選結果の表示
 # ==========================================
 
-if st.session_state.result is not None:
+result = st.session_state.result
 
-    result = st.session_state.result
+if result is not None and result["animation_done"]:
 
     st.divider()
 
@@ -410,7 +442,7 @@ if st.session_state.result is not None:
 
     st.caption(
         "※追加負担額は1円単位で四捨五入しています。"
-        "また、支払い金額がマイナスにならないよう調整しています。"
+        "支払い金額がマイナスにならないように調整しています。"
     )
 
     # リセットボタン
