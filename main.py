@@ -82,7 +82,7 @@ col1, col2 = st.columns(2)
 
 with col1:
     amount_a = st.number_input(
-        "澪の食事代（円）",
+        "Aさんの食事代（円）",
         min_value=0,
         max_value=10000000,
         value=1000,
@@ -91,25 +91,12 @@ with col1:
 
 with col2:
     amount_b = st.number_input(
-        "ゆうたの食事代（円）",
+        "Bさんの食事代（円）",
         min_value=0,
         max_value=10000000,
         value=3000,
         step=100
     )
-
-
-# =====================================
-# 前回の結果と入力金額を比較
-# =====================================
-result = st.session_state.result
-
-if result is not None:
-    if (
-        result["amount_a"] != amount_a
-        or result["amount_b"] != amount_b
-    ):
-        st.session_state.result = None
 
 
 # =====================================
@@ -139,13 +126,29 @@ st.subheader("👤 今回多く支払う人")
 
 payer = st.radio(
     "追加負担する人を選択してください",
-    ["澪", "ゆうた"],
+    ["Aさん", "Bさん"],
     horizontal=True
 )
 
 st.caption(
     "選択した人が相手の食事代の一部を追加で負担します。"
 )
+
+
+# =====================================
+# 入力変更時に古い結果をリセット
+# =====================================
+result = st.session_state.result
+
+if result is not None:
+
+    if (
+        result["amount_a"] != amount_a
+        or result["amount_b"] != amount_b
+        or result["payer"] != payer
+    ):
+        st.session_state.result = None
+
 
 st.divider()
 
@@ -155,8 +158,8 @@ st.divider()
 # =====================================
 rates = [0, 10, 20, 30]
 
-# 追加負担の軽減率
-REDUCTION_RATE = Decimal("0.25")
+# 追加負担の軽減率（50%）
+REDUCTION_RATE = Decimal("0.50")
 
 
 # =====================================
@@ -186,6 +189,7 @@ def create_roulette(selected_rate=None, spin_id=0):
     ]
 
     for i, rate in enumerate(rates):
+
         x, y = positions[i]
 
         labels += f"""
@@ -212,6 +216,7 @@ def create_roulette(selected_rate=None, spin_id=0):
                 from {{
                     transform: rotate(0deg);
                 }}
+
                 to {{
                     transform: rotate({final_angle}deg);
                 }}
@@ -232,6 +237,7 @@ def create_roulette(selected_rate=None, spin_id=0):
     <!DOCTYPE html>
     <html>
     <head>
+
     <style>
 
         body {{
@@ -356,7 +362,7 @@ if st.button(
     # 追加負担額の計算
     # =================================
 
-    # 差額 × 抽選割合 × 軽減率25%
+    # 差額 × 抽選割合 × 軽減率50%
     raw_extra = (
         Decimal(difference)
         * Decimal(selected_rate)
@@ -373,12 +379,12 @@ if st.button(
     )
 
     # =================================
-    # 支払い金額の計算
+    # 最終支払い金額の計算
     # =================================
 
-    # 相手の支払い金額を超えないよう調整
     if payer == "Aさん":
 
+        # Aさんが追加負担する
         extra = min(extra, amount_b)
 
         final_a = amount_a + extra
@@ -386,6 +392,7 @@ if st.button(
 
     else:
 
+        # Bさんが追加負担する
         extra = min(extra, amount_a)
 
         final_a = amount_a - extra
@@ -427,33 +434,18 @@ if st.session_state.result is not None:
 
     st.subheader("🎉 抽選結果")
 
-    st.markdown(
-        f"""
-        <div class="result-box">
+    # HTMLを使わずStreamlit標準機能で表示
+    st.markdown("### 今回の抽選結果")
 
-            <p style="text-align:center;">
-                今回の抽選結果
-            </p>
+    st.title(f'{result["rate"]}%')
 
-            <div class="amount">
-                {result["rate"]}%
-            </div>
+    st.success(
+        f'{result["payer"]}が多く支払います！'
+    )
 
-            <p style="text-align:center;">
-                {result["payer"]}が多く支払います！
-            </p>
-
-            <div class="amount">
-                +¥{result["extra"]:,}
-            </div>
-
-            <p style="text-align:center;">
-                追加負担額
-            </p>
-
-        </div>
-        """,
-        unsafe_allow_html=True
+    st.metric(
+        "追加負担額",
+        f'+¥{result["extra"]:,}'
     )
 
     # =================================
@@ -468,20 +460,20 @@ if st.session_state.result is not None:
 
         st.metric(
             "Aさん",
-            f"¥{result['final_a']:,}",
-            delta=f"{result['final_a'] - result['amount_a']:+,}円"
+            f'¥{result["final_a"]:,}',
+            delta=f'{result["final_a"] - result["amount_a"]:+,}円'
         )
 
     with col2:
 
         st.metric(
             "Bさん",
-            f"¥{result['final_b']:,}",
-            delta=f"{result['final_b'] - result['amount_b']:+,}円"
+            f'¥{result["final_b"]:,}',
+            delta=f'{result["final_b"] - result["amount_b"]:+,}円'
         )
 
     st.success(
-        f"2人の支払い合計：¥{result['final_a'] + result['final_b']:,}"
+        f'2人の支払い合計：¥{result["final_a"] + result["final_b"]:,}'
     )
 
     st.caption(
@@ -499,3 +491,4 @@ if st.session_state.result is not None:
 
         st.session_state.result = None
         st.rerun()
+
