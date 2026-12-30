@@ -1,21 +1,24 @@
 
 import random
 from decimal import Decimal, ROUND_HALF_UP
+
 import streamlit as st
 import streamlit.components.v1 as components
 
-# -----------------------------
+
+# =====================================
 # ページ設定
-# -----------------------------
+# =====================================
 st.set_page_config(
     page_title="ふたりの折半ルーレット",
     page_icon="🎰",
     layout="centered"
 )
 
-# -----------------------------
+
+# =====================================
 # デザイン
-# -----------------------------
+# =====================================
 st.markdown("""
 <style>
     .main-title {
@@ -46,15 +49,17 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# -----------------------------
+
+# =====================================
 # セッション状態
-# -----------------------------
+# =====================================
 if "result" not in st.session_state:
     st.session_state.result = None
 
-# -----------------------------
+
+# =====================================
 # タイトル
-# -----------------------------
+# =====================================
 st.markdown(
     '<div class="main-title">🎰 ふたりの折半ルーレット</div>',
     unsafe_allow_html=True
@@ -67,9 +72,10 @@ st.markdown(
 
 st.divider()
 
-# -----------------------------
-# 金額入力
-# -----------------------------
+
+# =====================================
+# 食事代入力
+# =====================================
 st.subheader("💰 食事代の入力")
 
 col1, col2 = st.columns(2)
@@ -92,24 +98,43 @@ with col2:
         step=100
     )
 
-# -----------------------------
+
+# =====================================
+# 前回の結果と入力金額を比較
+# =====================================
+result = st.session_state.result
+
+if result is not None:
+    if (
+        result["amount_a"] != amount_a
+        or result["amount_b"] != amount_b
+    ):
+        st.session_state.result = None
+
+
+# =====================================
 # 差額計算
-# -----------------------------
+# =====================================
 difference = abs(amount_a - amount_b)
 
 st.markdown(
     f"""
     <div class="result-box">
-        <p style="text-align:center;">2人の食事代の差額</p>
-        <div class="amount">¥{difference:,}</div>
+        <p style="text-align:center;">
+            2人の食事代の差額
+        </p>
+        <div class="amount">
+            ¥{difference:,}
+        </div>
     </div>
     """,
     unsafe_allow_html=True
 )
 
-# -----------------------------
-# 追加負担する人の選択
-# -----------------------------
+
+# =====================================
+# 追加負担する人
+# =====================================
 st.subheader("👤 今回多く支払う人")
 
 payer = st.radio(
@@ -119,19 +144,24 @@ payer = st.radio(
 )
 
 st.caption(
-    "交互に回す場合は、前回と反対の人を選んでください。"
+    "選択した人が相手の食事代の一部を追加で負担します。"
 )
 
 st.divider()
 
-# -----------------------------
-# ルーレットの設定
-# -----------------------------
+
+# =====================================
+# ルーレット設定
+# =====================================
 rates = [0, 10, 20, 30]
 
-# -----------------------------
-# ルーレットのHTML
-# -----------------------------
+# 追加負担の軽減率
+REDUCTION_RATE = Decimal("0.25")
+
+
+# =====================================
+# ルーレット作成
+# =====================================
 def create_roulette(selected_rate=None, spin_id=0):
 
     colors = [
@@ -165,10 +195,11 @@ def create_roulette(selected_rate=None, spin_id=0):
         </div>
         """
 
+    # 抽選結果に応じた回転角度
     if selected_rate is not None:
+
         index = rates.index(selected_rate)
 
-        # 選ばれた割合が上部に来る回転角度
         target_angle = (
             360 - (index * 90 + 45)
         ) % 360
@@ -193,6 +224,7 @@ def create_roulette(selected_rate=None, spin_id=0):
             }}
         </style>
         """
+
     else:
         animation = ""
 
@@ -201,6 +233,7 @@ def create_roulette(selected_rate=None, spin_id=0):
     <html>
     <head>
     <style>
+
         body {{
             margin: 0;
             background: transparent;
@@ -263,41 +296,53 @@ def create_roulette(selected_rate=None, spin_id=0):
             border-radius: 50%;
             z-index: 3;
         }}
+
     </style>
+
     {animation}
+
     </head>
 
     <body>
+
         <div class="container">
+
             <div class="pointer"></div>
 
             <div class="wheel">
                 {labels}
                 <div class="center"></div>
             </div>
+
         </div>
+
     </body>
     </html>
     """
 
     components.html(html, height=330)
 
-# -----------------------------
+
+# =====================================
 # ルーレット表示
-# -----------------------------
+# =====================================
 st.subheader("🎡 ルーレット")
 
 if st.session_state.result is None:
+
     create_roulette()
+
 else:
+
     create_roulette(
         st.session_state.result["rate"],
         st.session_state.result["spin_id"]
     )
 
-# -----------------------------
+
+# =====================================
 # 抽選ボタン
-# -----------------------------
+# =====================================
 if st.button(
     "🎰 ルーレットを回す！",
     use_container_width=True,
@@ -307,13 +352,19 @@ if st.button(
     # 4種類から均等確率で抽選
     selected_rate = random.choice(rates)
 
-    # 差額 × 割合
+    # =================================
+    # 追加負担額の計算
+    # =================================
+
+    # 差額 × 抽選割合 × 軽減率25%
     raw_extra = (
         Decimal(difference)
         * Decimal(selected_rate)
         / Decimal(100)
+        * REDUCTION_RATE
     )
 
+    # 1円未満は四捨五入
     extra = int(
         raw_extra.quantize(
             Decimal("1"),
@@ -321,24 +372,29 @@ if st.button(
         )
     )
 
-    # 追加負担する人の支払いを増やす
-    # 相手の支払いから同額を差し引く
-    if payer == "Aさん":
-        other_amount = amount_b
-    else:
-        other_amount = amount_a
+    # =================================
+    # 支払い金額の計算
+    # =================================
 
-    # 支払い金額がマイナスにならないよう調整
-    extra = min(extra, other_amount)
-
+    # 相手の支払い金額を超えないよう調整
     if payer == "Aさん":
+
+        extra = min(extra, amount_b)
+
         final_a = amount_a + extra
         final_b = amount_b - extra
+
     else:
+
+        extra = min(extra, amount_a)
+
         final_a = amount_a - extra
         final_b = amount_b + extra
 
+    # =================================
     # 抽選結果を保存
+    # =================================
+
     previous_id = (
         st.session_state.result["spin_id"]
         if st.session_state.result is not None
@@ -359,9 +415,10 @@ if st.button(
 
     st.rerun()
 
-# -----------------------------
-# 結果表示
-# -----------------------------
+
+# =====================================
+# 抽選結果表示
+# =====================================
 if st.session_state.result is not None:
 
     result = st.session_state.result
@@ -373,27 +430,42 @@ if st.session_state.result is not None:
     st.markdown(
         f"""
         <div class="result-box">
-            <p style="text-align:center;">今回の抽選結果</p>
-            <div class="amount">{result["rate"]}%</div>
+
+            <p style="text-align:center;">
+                今回の抽選結果
+            </p>
+
+            <div class="amount">
+                {result["rate"]}%
+            </div>
+
             <p style="text-align:center;">
                 {result["payer"]}が多く支払います！
             </p>
+
             <div class="amount">
                 +¥{result["extra"]:,}
             </div>
+
             <p style="text-align:center;">
                 追加負担額
             </p>
+
         </div>
         """,
         unsafe_allow_html=True
     )
+
+    # =================================
+    # 最終支払い金額
+    # =================================
 
     st.subheader("💳 最終的な支払い金額")
 
     col1, col2 = st.columns(2)
 
     with col1:
+
         st.metric(
             "Aさん",
             f"¥{result['final_a']:,}",
@@ -401,6 +473,7 @@ if st.session_state.result is not None:
         )
 
     with col2:
+
         st.metric(
             "Bさん",
             f"¥{result['final_b']:,}",
@@ -412,11 +485,17 @@ if st.session_state.result is not None:
     )
 
     st.caption(
-        "※追加負担によって相手の支払いが0円未満になる場合は、"
-        "0円を下限として調整します。"
+        "※支払い金額が0円未満にならないように調整しています。"
     )
 
-    if st.button("結果をリセット", use_container_width=True):
+    # =================================
+    # リセット
+    # =================================
+
+    if st.button(
+        "結果をリセット",
+        use_container_width=True
+    ):
+
         st.session_state.result = None
         st.rerun()
-
