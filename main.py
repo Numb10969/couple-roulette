@@ -82,7 +82,7 @@ col1, col2 = st.columns(2)
 
 with col1:
     amount_a = st.number_input(
-        "Aさんの食事代（円）",
+        "澪の食事代（円）",
         min_value=0,
         max_value=10000000,
         value=1000,
@@ -91,7 +91,7 @@ with col1:
 
 with col2:
     amount_b = st.number_input(
-        "Bさんの食事代（円）",
+        "ゆうたの食事代（円）",
         min_value=0,
         max_value=10000000,
         value=3000,
@@ -126,7 +126,7 @@ st.subheader("👤 今回多く支払う人")
 
 payer = st.radio(
     "追加負担する人を選択してください",
-    ["Aさん", "Bさん"],
+    ["澪", "ゆうた"],
     horizontal=True
 )
 
@@ -382,7 +382,7 @@ if st.button(
     # 最終支払い金額の計算
     # =================================
 
-    if payer == "Aさん":
+    if payer == "澪":
 
         # Aさんが追加負担する
         extra = min(extra, amount_b)
@@ -459,7 +459,7 @@ if st.session_state.result is not None:
     with col1:
 
         st.metric(
-            "Aさん",
+            "澪",
             f'¥{result["final_a"]:,}',
             delta=f'{result["final_a"] - result["amount_a"]:+,}円'
         )
@@ -467,7 +467,7 @@ if st.session_state.result is not None:
     with col2:
 
         st.metric(
-            "Bさん",
+            "ゆうた",
             f'¥{result["final_b"]:,}',
             delta=f'{result["final_b"] - result["amount_b"]:+,}円'
         )
