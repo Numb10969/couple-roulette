@@ -17,14 +17,22 @@ st.set_page_config(
     layout="centered"
 )
 
-# 追加負担の軽減率（50％）
-REDUCTION_RATE = Decimal("0.50")
-
-# 抽選候補
+# ルーレットの抽選候補
 RATES = [0, 10, 20, 30]
 
-# ルーレットの回転時間
+# 回転時間
 SPIN_DURATION = 8
+
+
+# ==========================================
+# セッション状態の初期化
+# ==========================================
+
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+if "spin_id" not in st.session_state:
+    st.session_state.spin_id = 0
 
 
 # ==========================================
@@ -50,23 +58,10 @@ st.markdown("""
 
 
 # ==========================================
-# セッション状態の初期化
-# ==========================================
-
-if "result" not in st.session_state:
-    st.session_state.result = None
-
-if "spin_id" not in st.session_state:
-    st.session_state.spin_id = 0
-
-
-# ==========================================
 # ルーレット作成関数
 # ==========================================
 
 def create_roulette(selected_rate=None, spin_id=0, animate=True):
-
-    rates = RATES
 
     colors = [
         "#F4B942",
@@ -92,7 +87,7 @@ def create_roulette(selected_rate=None, spin_id=0, animate=True):
     # 抽選結果に応じた回転角度
     if selected_rate is not None:
 
-        index = rates.index(selected_rate)
+        index = RATES.index(selected_rate)
 
         target_angle = (
             360 - (index * 90 + 45)
@@ -101,6 +96,7 @@ def create_roulette(selected_rate=None, spin_id=0, animate=True):
         final_angle = 360 * 8 + target_angle
 
         if animate:
+
             animation = f"""
             <style>
                 @keyframes spin{spin_id} {{
@@ -118,7 +114,9 @@ def create_roulette(selected_rate=None, spin_id=0, animate=True):
                 }}
             </style>
             """
+
         else:
+
             animation = f"""
             <style>
                 .wheel {{
@@ -247,8 +245,9 @@ st.subheader("💰 食事代を入力")
 col1, col2 = st.columns(2)
 
 with col1:
+
     amount_a = st.number_input(
-        "澪の食事代（円）",
+        "Aさんの食事代（円）",
         min_value=0,
         max_value=10000000,
         value=1000,
@@ -256,8 +255,9 @@ with col1:
     )
 
 with col2:
+
     amount_b = st.number_input(
-        "ゆうたの食事代（円）",
+        "Bさんの食事代（円）",
         min_value=0,
         max_value=10000000,
         value=3000,
@@ -271,6 +271,8 @@ with col2:
 
 difference = abs(amount_a - amount_b)
 
+total_amount = amount_a + amount_b
+
 st.divider()
 
 st.metric(
@@ -283,13 +285,31 @@ st.metric(
 # 多く支払う人の選択
 # ==========================================
 
-st.subheader("👤 奢る人")
+st.subheader("👤 追加負担する人")
 
 payer = st.radio(
     "どちらが多く支払いますか？",
-    ["澪", "ゆうた"],
+    ["Aさん", "Bさん"],
     horizontal=True
 )
+
+
+# ==========================================
+# 軽減率の計算
+# ==========================================
+
+if total_amount > 0:
+
+    reduction_rate = (
+        Decimal("0.50")
+        + Decimal("0.50")
+        * Decimal(difference)
+        / Decimal(total_amount)
+    )
+
+else:
+
+    reduction_rate = Decimal("0.50")
 
 
 # ==========================================
@@ -303,9 +323,11 @@ st.subheader("🎰 ルーレット")
 result = st.session_state.result
 
 if result is None:
+
     create_roulette()
 
 elif result["animation_done"]:
+
     create_roulette(
         selected_rate=result["rate"],
         spin_id=result["spin_id"],
@@ -313,19 +335,18 @@ elif result["animation_done"]:
     )
 
 else:
+
     create_roulette(
         selected_rate=result["rate"],
         spin_id=result["spin_id"],
         animate=True
     )
 
-    # 回転中の表示
     st.info("🎲 抽選中です……")
 
-    # アニメーションが終わるまで待機
+    # ルーレットが止まるまで待機
     time.sleep(SPIN_DURATION + 0.3)
 
-    # 回転終了後に結果表示を許可
     st.session_state.result["animation_done"] = True
 
     result = st.session_state.result
@@ -343,12 +364,15 @@ if st.button(
     # 抽選
     selected_rate = random.choice(RATES)
 
+    # ======================================
     # 追加負担額の計算
+    # ======================================
+
     raw_extra = (
-        Decimal(difference)
+        Decimal(total_amount)
         * Decimal(selected_rate)
         / Decimal(100)
-        * REDUCTION_RATE
+        * (Decimal("1") - reduction_rate)
     )
 
     extra = int(
@@ -358,8 +382,11 @@ if st.button(
         )
     )
 
+    # ======================================
     # 支払い金額の計算
-    if payer == "澪":
+    # ======================================
+
+    if payer == "Aさん":
 
         extra = min(extra, amount_b)
 
@@ -373,10 +400,12 @@ if st.button(
         final_a = amount_a - extra
         final_b = amount_b + extra
 
-    # アニメーション識別番号
+    # ======================================
+    # 抽選結果を保存
+    # ======================================
+
     st.session_state.spin_id += 1
 
-    # 抽選結果を保存
     st.session_state.result = {
         "rate": selected_rate,
         "extra": extra,
@@ -384,13 +413,14 @@ if st.button(
         "amount_a": amount_a,
         "amount_b": amount_b,
         "difference": difference,
+        "total_amount": total_amount,
+        "reduction_rate": float(reduction_rate),
         "final_a": final_a,
         "final_b": final_b,
         "spin_id": st.session_state.spin_id,
         "animation_done": False
     }
 
-    # ルーレットを回すために再実行
     st.rerun()
 
 
@@ -417,21 +447,26 @@ if result is not None and result["animation_done"]:
         f'+¥{result["extra"]:,}'
     )
 
+    # ======================================
     # 最終的な支払い金額
+    # ======================================
+
     st.subheader("💳 最終的な支払い金額")
 
     col1, col2 = st.columns(2)
 
     with col1:
+
         st.metric(
-            "澪",
+            "Aさん",
             f'¥{result["final_a"]:,}',
             delta=f'{result["final_a"] - result["amount_a"]:+,}円'
         )
 
     with col2:
+
         st.metric(
-            "ゆうた",
+            "Bさん",
             f'¥{result["final_b"]:,}',
             delta=f'{result["final_b"] - result["amount_b"]:+,}円'
         )
@@ -440,15 +475,45 @@ if result is not None and result["animation_done"]:
         f'2人の支払い合計：¥{result["final_a"] + result["final_b"]:,}'
     )
 
+    # ======================================
+    # 計算内容
+    # ======================================
+
+    with st.expander("計算の詳細を見る"):
+
+        st.write(
+            f'食事代の合計：¥{result["total_amount"]:,}'
+        )
+
+        st.write(
+            f'食事代の差額：¥{result["difference"]:,}'
+        )
+
+        st.write(
+            f'ルーレットの割合：{result["rate"]}%'
+        )
+
+        st.write(
+            f'軽減率：{result["reduction_rate"] * 100:.1f}%'
+        )
+
+        st.write(
+            f'追加負担額：¥{result["extra"]:,}'
+        )
+
     st.caption(
         "※追加負担額は1円単位で四捨五入しています。"
-        "支払い金額がマイナスにならないように調整しています。"
+        "支払い金額がマイナスにならないよう調整しています。"
     )
 
+    # ======================================
     # リセットボタン
+    # ======================================
+
     if st.button(
         "🔄 結果をリセット",
         use_container_width=True
     ):
+
         st.session_state.result = None
         st.rerun()
